@@ -48,6 +48,28 @@ function frameSyslogEntry(message: string): Buffer {
   return Buffer.concat([header, entry]);
 }
 
+async function loadSyslogService(
+  t: Parameters<typeof mockImport>[0],
+  startLockdownService: () => Promise<unknown>,
+) {
+  const {default: SyslogService} = await mockImport(
+    t,
+    '../../../src/services/ios/syslog-service/index.js',
+    import.meta.url,
+    {
+      '../../../src/services/ios/base-service.js': {
+        BaseService: class {
+          constructor(udid: string) {
+            void udid;
+          }
+          startLockdownService = startLockdownService;
+        },
+      },
+    },
+  );
+  return SyslogService;
+}
+
 describe('SyslogService binary mode', function () {
   it('reads framed syslog entries from the service socket after StartActivity', async function (t) {
     const socket = new PassThrough();
@@ -60,23 +82,7 @@ describe('SyslogService binary mode', function () {
       },
     };
 
-    const {default: SyslogService} = await mockImport(
-      t,
-      '../../../src/services/ios/syslog-service/index.js',
-      import.meta.url,
-      {
-        '../../../src/services/ios/base-service.js': {
-          BaseService: class {
-            constructor(udid: string) {
-              void udid;
-            }
-            async startLockdownService() {
-              return fakeConnection;
-            }
-          },
-        },
-      },
-    );
+    const SyslogService = await loadSyslogService(t, async () => fakeConnection);
 
     const service = new SyslogService('test-udid');
     const messages: string[] = [];
@@ -102,23 +108,7 @@ describe('SyslogService binary mode', function () {
     const socket = new PassThrough();
     const connection = new ServiceConnection(socket as any);
 
-    const {default: SyslogService} = await mockImport(
-      t,
-      '../../../src/services/ios/syslog-service/index.js',
-      import.meta.url,
-      {
-        '../../../src/services/ios/base-service.js': {
-          BaseService: class {
-            constructor(udid: string) {
-              void udid;
-            }
-            async startLockdownService() {
-              return connection;
-            }
-          },
-        },
-      },
-    );
+    const SyslogService = await loadSyslogService(t, async () => connection);
 
     const service = new SyslogService('test-udid');
     const messages: string[] = [];
@@ -146,30 +136,16 @@ describe('SyslogService binary mode', function () {
     const socket = new PassThrough();
     const connection = new ServiceConnection(socket as any);
 
-    const {default: SyslogService} = await mockImport(
-      t,
-      '../../../src/services/ios/syslog-service/index.js',
-      import.meta.url,
-      {
-        '../../../src/services/ios/base-service.js': {
-          BaseService: class {
-            constructor(udid: string) {
-              void udid;
-            }
-            async startLockdownService() {
-              socket.write(
-                Buffer.concat([
-                  framePlist({Request: 'RSDCheckin'}),
-                  Buffer.from('Oct 26 12:00:00 iPhone kernel[0]: coalesced text line\n\0', 'utf8'),
-                ]),
-              );
-              await connection.receive(1000);
-              return connection;
-            }
-          },
-        },
-      },
-    );
+    const SyslogService = await loadSyslogService(t, async () => {
+      socket.write(
+        Buffer.concat([
+          framePlist({Request: 'RSDCheckin'}),
+          Buffer.from('Oct 26 12:00:00 iPhone kernel[0]: coalesced text line\n\0', 'utf8'),
+        ]),
+      );
+      await connection.receive(1000);
+      return connection;
+    });
 
     const service = new SyslogService('test-udid');
     const messages: string[] = [];
@@ -198,23 +174,7 @@ describe('SyslogService binary mode', function () {
       },
     };
 
-    const {default: SyslogService} = await mockImport(
-      t,
-      '../../../src/services/ios/syslog-service/index.js',
-      import.meta.url,
-      {
-        '../../../src/services/ios/base-service.js': {
-          BaseService: class {
-            constructor(udid: string) {
-              void udid;
-            }
-            async startLockdownService() {
-              return fakeConnection;
-            }
-          },
-        },
-      },
-    );
+    const SyslogService = await loadSyslogService(t, async () => fakeConnection);
 
     const service = new SyslogService('test-udid');
     await assert.rejects(
